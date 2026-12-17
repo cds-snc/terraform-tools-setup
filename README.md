@@ -14,6 +14,8 @@ It currently download the following tool version, although each can be overriden
 
 ## Using the action
 
+The action automatically selects Linux binaries for x86-64 (AMD64) or ARM64 runners.
+
 To use the action you can invoke it in the following way:
 
 ```yaml
@@ -42,7 +44,7 @@ To skip installing a given tool, pass a version of `NONE`:
           TRUFFLEHOG_VERSION: NONE
 ```
 
-You can also pass an optional checksum for each tool you are installing. By default this action validates the downloaded binaries using the checksums published by their maintainers. By passing your own checksum, you close the door on an attack where a malicious actor publishes a malicious binary, along with an altered checksum file.
+By default, the action validates each download against the maintainer's published checksum for the selected asset. If you supply an optional checksum, it must match the release asset for the runner's architecture. The example below uses AMD64 checksums.
 
 ```yaml
       - name: Setup Terraform tools
@@ -60,7 +62,7 @@ You can also pass an optional checksum for each tool you are installing. By defa
 
 ## Updating versions and testing
 
-To test the script you can run `./test_script.sh`. 
+To test the script on Linux, run `./test_script.sh`. CI runs it on both AMD64 and ARM64.
 
 If you would like to update the default versions, you need to update the following lines in both `get_tools.sh` and `test_script.sh`
 

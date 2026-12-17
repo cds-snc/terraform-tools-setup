@@ -1,8 +1,24 @@
 #!/usr/bin/env bash
-set -e # Exit with nonzero exit code if anything fails
+set -eo pipefail # Exit with nonzero exit code if anything fails
 
 BIN_DIR="${BIN_DIR:-/usr/local/bin}"
 RUNNER_TEMP="${RUNNER_TEMP:-/tmp}"
+
+RUNNER_MACHINE="$(uname -m)"
+case "${RUNNER_MACHINE}" in
+  x86_64)
+    ARCH=amd64
+    CONFTEST_ARCH=x86_64
+    ;;
+  aarch64|arm64)
+    ARCH=arm64
+    CONFTEST_ARCH=arm64
+    ;;
+  *)
+    echo "Unsupported runner architecture: ${RUNNER_MACHINE}" >&2
+    exit 1
+    ;;
+esac
 
 # Set versions
 
@@ -23,6 +39,19 @@ TRUFFLEHOG_CHECKSUM="${TRUFFLEHOG_CHECKSUM:-}"
 
 wget() { command wget --no-verbose "$@"; }
 
+verify_checksum() {
+  local asset="$1" checksum="$2" manifest_url="$3"
+  local manifest="${manifest_url##*/}"
+
+  if [[ -n "${checksum}" ]]; then
+    printf '%s  %s\n' "${checksum}" "${asset}" | sha256sum --check
+  else
+    wget "${manifest_url}"
+    awk -v asset="${asset}" '$2 == asset || $2 == "*" asset' "${manifest}" | sha256sum --check
+    rm "${manifest}"
+  fi
+}
+
 cd "${RUNNER_TEMP}"
 
 # Get conftest
@@ -31,18 +60,14 @@ if [[ "${CONFTEST_VERSION}" == "NONE" ]]; then
   echo "Skipping conftest (version set to NONE)"
 else
   echo "Getting conftest ${CONFTEST_VERSION} ..."
-  wget "https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}/conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz"
-  if [[ -n "${CONFTEST_CHECKSUM}" ]]; then
-    echo "${CONFTEST_CHECKSUM}  conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz" | sha256sum --check --status
-  else
-    wget "https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}/checksums.txt"
-    grep "conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz$" < checksums.txt | sha256sum --check  --status
-    rm checksums.txt
-  fi
-  tar -zxvf "conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz" conftest
+  asset="conftest_${CONFTEST_VERSION}_Linux_${CONFTEST_ARCH}.tar.gz"
+  release_url="https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}"
+  wget "${release_url}/${asset}"
+  verify_checksum "${asset}" "${CONFTEST_CHECKSUM}" "${release_url}/checksums.txt"
+  tar -zxvf "${asset}" conftest
   chmod +x conftest
   mv conftest "${BIN_DIR}"
-  rm "conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz"
+  rm "${asset}"
   echo "Done downloading conftest ${CONFTEST_VERSION}"
 fi
 
@@ -52,18 +77,14 @@ if [[ "${TERRAFORM_VERSION}" == "NONE" ]]; then
   echo "Skipping terraform (version set to NONE)"
 else
   echo "Getting terraform ${TERRAFORM_VERSION} ..."
-  wget "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_amd64.zip"
-  if [[ -n "${TERRAFORM_CHECKSUM}" ]]; then
-    echo "${TERRAFORM_CHECKSUM}  terraform_${TERRAFORM_VERSION}_linux_amd64.zip" | sha256sum --check --status
-  else
-    wget "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_SHA256SUMS"
-    grep "terraform_${TERRAFORM_VERSION}_linux_amd64.zip$" < "terraform_${TERRAFORM_VERSION}_SHA256SUMS" | sha256sum --check  --status
-    rm "terraform_${TERRAFORM_VERSION}_SHA256SUMS"
-  fi
-  unzip "terraform_${TERRAFORM_VERSION}_linux_amd64.zip" terraform
+  asset="terraform_${TERRAFORM_VERSION}_linux_${ARCH}.zip"
+  release_url="https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}"
+  wget "${release_url}/${asset}"
+  verify_checksum "${asset}" "${TERRAFORM_CHECKSUM}" "${release_url}/terraform_${TERRAFORM_VERSION}_SHA256SUMS"
+  unzip "${asset}" terraform
   chmod +x terraform
   mv terraform "${BIN_DIR}"
-  rm "terraform_${TERRAFORM_VERSION}_linux_amd64.zip"
+  rm "${asset}"
   echo "Done downloading terraform ${TERRAFORM_VERSION}"
 fi
 
@@ -73,15 +94,11 @@ if [[ "${TERRAGRUNT_VERSION}" == "NONE" ]]; then
   echo "Skipping terragrunt (version set to NONE)"
 else
   echo "Getting terragrunt ${TERRAGRUNT_VERSION} ..."
-  wget "https://github.com/gruntwork-io/terragrunt/releases/download/v${TERRAGRUNT_VERSION}/terragrunt_linux_amd64"
-  if [[ -n "${TERRAGRUNT_CHECKSUM}" ]]; then
-    echo "${TERRAGRUNT_CHECKSUM}  terragrunt_linux_amd64" | sha256sum --check --status
-  else
-    wget "https://github.com/gruntwork-io/terragrunt/releases/download/v${TERRAGRUNT_VERSION}/SHA256SUMS"
-    grep "terragrunt_linux_amd64$" < SHA256SUMS | sha256sum --check  --status
-    rm SHA256SUMS
-  fi
-  mv "terragrunt_linux_amd64" terragrunt
+  asset="terragrunt_linux_${ARCH}"
+  release_url="https://github.com/gruntwork-io/terragrunt/releases/download/v${TERRAGRUNT_VERSION}"
+  wget "${release_url}/${asset}"
+  verify_checksum "${asset}" "${TERRAGRUNT_CHECKSUM}" "${release_url}/SHA256SUMS"
+  mv "${asset}" terragrunt
   chmod +x terragrunt
   mv terragrunt "${BIN_DIR}"
   echo "Done downloading terragrunt ${TERRAGRUNT_VERSION}"
@@ -93,18 +110,14 @@ if [[ "${TF_SUMMARIZE_VERSION}" == "NONE" ]]; then
   echo "Skipping tf-summarize (version set to NONE)"
 else
   echo "Getting tf-summarize ${TF_SUMMARIZE_VERSION} ..."
-  wget "https://github.com/dineshba/tf-summarize/releases/download/v${TF_SUMMARIZE_VERSION}/tf-summarize_linux_amd64.zip"
-  if [[ -n "${TF_SUMMARIZE_CHECKSUM}" ]]; then
-    echo "${TF_SUMMARIZE_CHECKSUM}  tf-summarize_linux_amd64.zip" | sha256sum --check --status
-  else
-    wget "https://github.com/dineshba/tf-summarize/releases/download/v${TF_SUMMARIZE_VERSION}/tf-summarize_SHA256SUMS"
-    grep "tf-summarize_linux_amd64.zip$" < tf-summarize_SHA256SUMS | sha256sum --check  --status
-    rm "tf-summarize_SHA256SUMS"
-  fi
-  unzip "tf-summarize_linux_amd64.zip" tf-summarize
+  asset="tf-summarize_linux_${ARCH}.zip"
+  release_url="https://github.com/dineshba/tf-summarize/releases/download/v${TF_SUMMARIZE_VERSION}"
+  wget "${release_url}/${asset}"
+  verify_checksum "${asset}" "${TF_SUMMARIZE_CHECKSUM}" "${release_url}/tf-summarize_SHA256SUMS"
+  unzip "${asset}" tf-summarize
   chmod +x tf-summarize
   mv tf-summarize "${BIN_DIR}"
-  rm "tf-summarize_linux_amd64.zip"
+  rm "${asset}"
   echo "Done downloading tf-summarize ${TF_SUMMARIZE_VERSION}"
 fi
 
@@ -114,17 +127,13 @@ if [[ "${TRUFFLEHOG_VERSION}" == "NONE" ]]; then
   echo "Skipping trufflehog (version set to NONE)"
 else
   echo "Getting trufflehog ${TRUFFLEHOG_VERSION} ..."
-  wget "https://github.com/trufflesecurity/trufflehog/releases/download/v${TRUFFLEHOG_VERSION}/trufflehog_${TRUFFLEHOG_VERSION}_linux_amd64.tar.gz"
-  if [[ -n "${TRUFFLEHOG_CHECKSUM}" ]]; then
-    echo "${TRUFFLEHOG_CHECKSUM}  trufflehog_${TRUFFLEHOG_VERSION}_linux_amd64.tar.gz" | sha256sum --check --status
-  else
-    wget "https://github.com/trufflesecurity/trufflehog/releases/download/v${TRUFFLEHOG_VERSION}/trufflehog_${TRUFFLEHOG_VERSION}_checksums.txt"
-    grep "trufflehog_${TRUFFLEHOG_VERSION}_linux_amd64.tar.gz$" < "trufflehog_${TRUFFLEHOG_VERSION}_checksums.txt" | sha256sum --check  --status
-    rm "trufflehog_${TRUFFLEHOG_VERSION}_checksums.txt"
-  fi
-  tar -zxvf "trufflehog_${TRUFFLEHOG_VERSION}_linux_amd64.tar.gz" trufflehog
+  asset="trufflehog_${TRUFFLEHOG_VERSION}_linux_${ARCH}.tar.gz"
+  release_url="https://github.com/trufflesecurity/trufflehog/releases/download/v${TRUFFLEHOG_VERSION}"
+  wget "${release_url}/${asset}"
+  verify_checksum "${asset}" "${TRUFFLEHOG_CHECKSUM}" "${release_url}/trufflehog_${TRUFFLEHOG_VERSION}_checksums.txt"
+  tar -zxvf "${asset}" trufflehog
   chmod +x trufflehog
   mv trufflehog "${BIN_DIR}"
-  rm "trufflehog_${TRUFFLEHOG_VERSION}_linux_amd64.tar.gz"
+  rm "${asset}"
   echo "Done downloading trufflehog ${TRUFFLEHOG_VERSION}"
 fi
