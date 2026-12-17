@@ -2,5 +2,99 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "local>cds-snc/renovate-config"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "fileMatch": [
+        "^get_tools\\.sh$",
+        "^test_script\\.sh$"
+      ],
+      "matchStrings": [
+        "CONFTEST_DEFAULT_VERSION=\"(?<currentValue>[^\"]+)\"",
+        "CONFTEST_VERSION=\"\\$\\{CONFTEST_VERSION:-(?<currentValue>[^\"]+)\\}\"",
+        "export CONFTEST_VERSION=\"(?<currentValue>[^\"]+)\""
+      ],
+      "depNameTemplate": "open-policy-agent/conftest",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "fileMatch": [
+        "^get_tools\\.sh$",
+        "^test_script\\.sh$"
+      ],
+      "matchStrings": [
+        "TERRAFORM_DEFAULT_VERSION=\"(?<currentValue>[^\"]+)\"",
+        "TERRAFORM_VERSION=\"\\$\\{TERRAFORM_VERSION:-(?<currentValue>[^\"]+)\\}\"",
+        "export TERRAFORM_VERSION=\"(?<currentValue>[^\"]+)\""
+      ],
+      "depNameTemplate": "hashicorp/terraform",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "fileMatch": [
+        "^get_tools\\.sh$",
+        "^test_script\\.sh$"
+      ],
+      "matchStrings": [
+        "TERRAGRUNT_DEFAULT_VERSION=\"(?<currentValue>[^\"]+)\"",
+        "TERRAGRUNT_VERSION=\"\\$\\{TERRAGRUNT_VERSION:-(?<currentValue>[^\"]+)\\}\"",
+        "export TERRAGRUNT_VERSION=\"(?<currentValue>[^\"]+)\""
+      ],
+      "depNameTemplate": "gruntwork-io/terragrunt",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "fileMatch": [
+        "^get_tools\\.sh$",
+        "^test_script\\.sh$"
+      ],
+      "matchStrings": [
+        "TF_SUMMARIZE_DEFAULT_VERSION=\"(?<currentValue>[^\"]+)\"",
+        "TF_SUMMARIZE_VERSION=\"\\$\\{TF_SUMMARIZE_VERSION:-(?<currentValue>[^\"]+)\\}\"",
+        "export TF_SUMMARIZE_VERSION=\"(?<currentValue>[^\"]+)\""
+      ],
+      "depNameTemplate": "dineshba/tf-summarize",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "fileMatch": [
+        "^get_tools\\.sh$",
+        "^test_script\\.sh$"
+      ],
+      "matchStrings": [
+        "TRUFFLEHOG_DEFAULT_VERSION=\"(?<currentValue>[^\"]+)\"",
+        "TRUFFLEHOG_VERSION=\"\\$\\{TRUFFLEHOG_VERSION:-(?<currentValue>[^\"]+)\\}\"",
+        "export TRUFFLEHOG_VERSION=\"(?<currentValue>[^\"]+)\""
+      ],
+      "depNameTemplate": "trufflesecurity/trufflehog",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    }
+  ],
+  "postUpgradeTasks": {
+    "commands": [
+      "./scripts/update-default-checksums.sh"
+    ],
+    "fileFilters": [
+      "get_tools.sh",
+      "test_script.sh"
+    ]
+  },
+  "packageRules": [
+    {
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "groupName": "terraform-tools defaults"
+    }
   ]
 }

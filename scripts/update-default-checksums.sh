@@ -22,6 +22,28 @@ extract_var() {
   sed -n "s/^${var_name}=\"\([^\"]*\)\"/\1/p" "${GET_TOOLS_FILE}" | head -n 1
 }
 
+extract_default_version() {
+  local tool="$1"
+  local version=""
+
+  # Preferred format from PR1: TOOL_DEFAULT_VERSION="x.y.z"
+  version="$(extract_var "${tool}_DEFAULT_VERSION")"
+  if [[ -n "${version}" ]]; then
+    printf '%s\n' "${version}"
+    return 0
+  fi
+
+  # Backward-compatible format: TOOL_VERSION="${TOOL_VERSION:-x.y.z}"
+  version="$(sed -n "s/^${tool}_VERSION=\"\\${${tool}_VERSION:-\([^\"]*\)}\"/\1/p" "${GET_TOOLS_FILE}" | head -n 1)"
+  if [[ -n "${version}" ]]; then
+    printf '%s\n' "${version}"
+    return 0
+  fi
+
+  echo "Could not determine default version for ${tool} from ${GET_TOOLS_FILE}" >&2
+  exit 1
+}
+
 download_checksum() {
   local url="$1"
   local file_name="$2"
@@ -31,11 +53,11 @@ download_checksum() {
   sha256_file "${target_file}"
 }
 
-CONFTEST_VERSION="$(extract_var CONFTEST_DEFAULT_VERSION)"
-TERRAFORM_VERSION="$(extract_var TERRAFORM_DEFAULT_VERSION)"
-TERRAGRUNT_VERSION="$(extract_var TERRAGRUNT_DEFAULT_VERSION)"
-TF_SUMMARIZE_VERSION="$(extract_var TF_SUMMARIZE_DEFAULT_VERSION)"
-TRUFFLEHOG_VERSION="$(extract_var TRUFFLEHOG_DEFAULT_VERSION)"
+CONFTEST_VERSION="$(extract_default_version CONFTEST)"
+TERRAFORM_VERSION="$(extract_default_version TERRAFORM)"
+TERRAGRUNT_VERSION="$(extract_default_version TERRAGRUNT)"
+TF_SUMMARIZE_VERSION="$(extract_default_version TF_SUMMARIZE)"
+TRUFFLEHOG_VERSION="$(extract_default_version TRUFFLEHOG)"
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "${TMP_DIR}"' EXIT
