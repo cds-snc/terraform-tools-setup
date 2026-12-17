@@ -1,7 +1,64 @@
 name: Terratools setup
 description: This repository contains a GitHub action that sets up all the tooling required for running Terraform in CDS CI/CD flows.
+inputs:
+  bin_dir:
+    description: Directory where binaries will be installed.
+    required: false
+    default: ""
+  conftest_version:
+    description: Version of conftest to install, or NONE to skip.
+    required: false
+    default: ""
+  conftest_checksum:
+    description: SHA256 checksum for the selected conftest binary.
+    required: false
+    default: ""
+  terraform_version:
+    description: Version of terraform to install, or NONE to skip.
+    required: false
+    default: ""
+  terraform_checksum:
+    description: SHA256 checksum for the selected terraform binary.
+    required: false
+    default: ""
+  terragrunt_version:
+    description: Version of terragrunt to install, or NONE to skip.
+    required: false
+    default: ""
+  terragrunt_checksum:
+    description: SHA256 checksum for the selected terragrunt binary.
+    required: false
+    default: ""
+  tf_summarize_version:
+    description: Version of tf-summarize to install, or NONE to skip.
+    required: false
+    default: ""
+  tf_summarize_checksum:
+    description: SHA256 checksum for the selected tf-summarize binary.
+    required: false
+    default: ""
+  trufflehog_version:
+    description: Version of trufflehog to install, or NONE to skip.
+    required: false
+    default: ""
+  trufflehog_checksum:
+    description: SHA256 checksum for the selected trufflehog binary.
+    required: false
+    default: ""
 runs:
   using: "composite"
   steps:
     - run: $GITHUB_ACTION_PATH/get_tools.sh
       shell: bash
+      env:
+        BIN_DIR: ${{ inputs.bin_dir }}
+        CONFTEST_VERSION: ${{ inputs.conftest_version }}
+        CONFTEST_CHECKSUM: ${{ inputs.conftest_checksum }}
+        TERRAFORM_VERSION: ${{ inputs.terraform_version }}
+        TERRAFORM_CHECKSUM: ${{ inputs.terraform_checksum }}
+        TERRAGRUNT_VERSION: ${{ inputs.terragrunt_version }}
+        TERRAGRUNT_CHECKSUM: ${{ inputs.terragrunt_checksum }}
+        TF_SUMMARIZE_VERSION: ${{ inputs.tf_summarize_version }}
+        TF_SUMMARIZE_CHECKSUM: ${{ inputs.tf_summarize_checksum }}
+        TRUFFLEHOG_VERSION: ${{ inputs.trufflehog_version }}
+        TRUFFLEHOG_CHECKSUM: ${{ inputs.trufflehog_checksum }}
